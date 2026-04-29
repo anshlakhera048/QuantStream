@@ -1,0 +1,295 @@
+version: '3.8'
+
+services:
+  # --- Infrastructure ---
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.6.0
+    hostname: zookeeper
+    container_name: qs-zookeeper
+    ports:
+      - "2181:2181"
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    healthcheck:
+      test: echo ruok | nc localhost 2181
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  kafka:
+    image: confluentinc/cp-kafka:7.6.0
+    hostname: kafka
+    container_name: qs-kafka
+    depends_on:
+      zookeeper:
+        condition: service_healthy
+    ports:
+      - "9092:9092"
+      - "29092:29092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+    healthcheck:
+      test: kafka-topics --bootstrap-server localhost:9092 --list
+      interval: 15s
+      timeout: 10s
+      retries: 5
+
+  schema-registry:
+    image: confluentinc/cp-schema-registry:7.6.0
+    hostname: schema-registry
+    container_name: qs-schema-registry
+    depends_on:
+      kafka:
+        condition: service_healthy
+    ports:
+      - "8081:8081"
+    environment:
+      SCHEMA_REGISTRY_HOST_NAME: schema-registry
+      SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS: kafka:29092
+      SCHEMA_REGISTRY_LISTENERS: http://0.0.0.0:8081
+    healthcheck:
+      test: curl -f http://localhost:8081/subjects || exit 1
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    hostname: redis
+    container_name: qs-redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: redis-cli ping
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:24.1
+    hostname: clickhouse
+    container_name: qs-clickhouse
+    ports:
+      - "8123:8123"
+      - "9000:9000"
+    volumes:
+      - ./docker/clickhouse/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: wget --no-verbose --tries=1 --spider http://localhost:8123/ping || exit 1
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # --- Topic Creation ---
+
+  kafka-init:
+    image: confluentinc/cp-kafka:7.6.0
+    container_name: qs-kafka-init
+    depends_on:
+      kafka:
+        condition: service_healthy
+    entrypoint: ["/bin/bash", "-c"]
+    command: |
+      "
+      echo 'Creating Kafka topics...'
+      kafka-topics --create --if-not-exists --bootstrap-server kafka:29092 --partitions 6 --replication-factor 1 --topic ticks
+      kafka-topics --create --if-not-exists --bootstrap-server kafka:29092 --partitions 6 --replication-factor 1 --topic features
+      kafka-topics --create --if-not-exists --bootstrap-server kafka:29092 --partitions 3 --replication-factor 1 --topic dlq
+      echo 'Topics created successfully'
+      kafka-topics --list --bootstrap-server kafka:29092
+      "
+
+  # --- Application Services ---
+
+  ingestion-service:
+    build:
+      context: ./ingestion-service
+      dockerfile: Dockerfile
+    container_name: qs-ingestion
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+      schema-registry:
+        condition: service_healthy
+    ports:
+      - "8082:8081"
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      SCHEMA_REGISTRY_URL: http://schema-registry:8081
+      BINANCE_SYMBOLS: btcusdt,ethusdt,solusdt
+    restart: on-failure
+
+  flink-jobmanager:
+    build:
+      context: ./flink-job
+      dockerfile: Dockerfile
+    container_name: qs-flink-jobmanager
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+      clickhouse:
+        condition: service_healthy
+    ports:
+      - "8083:8081"
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      SCHEMA_REGISTRY_URL: http://schema-registry:8081
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      CLICKHOUSE_URL: jdbc:clickhouse://clickhouse:8123/quantstream
+    command: >
+      standalone-job
+      --job-classname com.quantstream.flink.FeaturePipelineJob
+    restart: on-failure
+
+  flink-taskmanager:
+    build:
+      context: ./flink-job
+      dockerfile: Dockerfile
+    container_name: qs-flink-taskmanager
+    depends_on:
+      - flink-jobmanager
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      SCHEMA_REGISTRY_URL: http://schema-registry:8081
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      CLICKHOUSE_URL: jdbc:clickhouse://clickhouse:8123/quantstream
+    command: taskmanager
+    restart: on-failure
+
+  feature-service:
+    build:
+      context: ./feature-service
+      dockerfile: Dockerfile
+    container_name: qs-feature-service
+    depends_on:
+      redis:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      SIGNAL_K_FACTOR: 2.0
+      BACKTEST_SERVICE_URL: http://backtest-service:8084
+    restart: on-failure
+
+  backtest-service:
+    build:
+      context: ./backtest-service
+      dockerfile: Dockerfile
+    container_name: qs-backtest
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+      schema-registry:
+        condition: service_healthy
+    ports:
+      - "8084:8084"
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      SCHEMA_REGISTRY_URL: http://schema-registry:8081
+    restart: on-failure
+
+  validation-service:
+    build:
+      context: ./validation-service
+      dockerfile: Dockerfile
+    container_name: qs-validation
+    depends_on:
+      redis:
+        condition: service_healthy
+      clickhouse:
+        condition: service_healthy
+    ports:
+      - "8085:8085"
+    environment:
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      CLICKHOUSE_URL: jdbc:clickhouse://clickhouse:8123/quantstream
+      VALIDATION_SYMBOLS: BTCUSDT,ETHUSDT,SOLUSDT
+      VALIDATION_INTERVAL: 30
+    restart: on-failure
+
+  load-generator:
+    build:
+      context: ./load-generator
+      dockerfile: Dockerfile
+    container_name: qs-load-generator
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+      schema-registry:
+        condition: service_healthy
+    ports:
+      - "8086:8086"
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      SCHEMA_REGISTRY_URL: http://schema-registry:8081
+      LOADGEN_RATE: 1000
+      LOADGEN_BURST: "false"
+      LOADGEN_SYMBOLS: BTCUSDT,ETHUSDT,SOLUSDT
+    restart: on-failure
+
+  consistency-checker:
+    build:
+      context: ./validation/consistency-checker
+      dockerfile: Dockerfile
+    container_name: qs-consistency-checker
+    depends_on:
+      kafka:
+        condition: service_healthy
+      clickhouse:
+        condition: service_healthy
+    ports:
+      - "8087:8087"
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      CLICKHOUSE_URL: jdbc:clickhouse://clickhouse:8123/quantstream
+      CONSISTENCY_CHECK_INTERVAL: 60000
+    restart: on-failure
+
+  chaos-service:
+    build:
+      context: ./chaos-service
+      dockerfile: Dockerfile
+    container_name: qs-chaos-service
+    depends_on:
+      kafka:
+        condition: service_healthy
+    ports:
+      - "8088:8088"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      CLICKHOUSE_URL: jdbc:clickhouse://clickhouse:8123/quantstream
+    restart: on-failure
+
+  quality-service:
+    build:
+      context: ./quality-service
+      dockerfile: Dockerfile
+    container_name: qs-quality-service
+    depends_on:
+      redis:
+        condition: service_healthy
+    ports:
+      - "8089:8089"
+    environment:
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      QUALITY_SYMBOLS: BTCUSDT,ETHUSDT,SOLUSDT
+    restart: on-failure

@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: quantstream-config
+  namespace: quantstream
+data:
+  KAFKA_BOOTSTRAP_SERVERS: "kafka:9092"
+  SCHEMA_REGISTRY_URL: "http://schema-registry:8081"
+  REDIS_HOST: "redis"
+  REDIS_PORT: "6379"
+  CLICKHOUSE_URL: "jdbc:clickhouse://clickhouse:8123/quantstream"
+  BINANCE_SYMBOLS: "btcusdt,ethusdt,solusdt"
+  SIGNAL_K_FACTOR: "2.0"
+  BACKTEST_SERVICE_URL: "http://backtest-service:8084"

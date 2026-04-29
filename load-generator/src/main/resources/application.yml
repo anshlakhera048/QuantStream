@@ -1,0 +1,29 @@
+server:
+  port: 8086
+
+spring:
+  application:
+    name: load-generator
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    properties:
+      schema.registry.url: ${SCHEMA_REGISTRY_URL:http://localhost:8081}
+
+loadgen:
+  symbols: ${LOADGEN_SYMBOLS:BTCUSDT,ETHUSDT,SOLUSDT}
+  rate-per-second: ${LOADGEN_RATE:1000}
+  burst-mode: ${LOADGEN_BURST:false}
+  burst-multiplier: ${LOADGEN_BURST_MULTIPLIER:10}
+  burst-duration-seconds: ${LOADGEN_BURST_DURATION:5}
+  burst-interval-seconds: ${LOADGEN_BURST_INTERVAL:30}
+  kafka-topic: ticks
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus,info
+  metrics:
+    export:
+      prometheus:
+        enabled: true

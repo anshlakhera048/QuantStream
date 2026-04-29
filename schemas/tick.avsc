@@ -1,0 +1,13 @@
+{
+  "type": "record",
+  "name": "Tick",
+  "namespace": "com.quantstream.schema",
+  "fields": [
+    {"name": "schema_version", "type": "int", "default": 2},
+    {"name": "symbol", "type": "string"},
+    {"name": "price", "type": "double"},
+    {"name": "quantity", "type": "double"},
+    {"name": "event_time", "type": "long", "logicalType": "timestamp-millis"},
+    {"name": "ingestion_timestamp", "type": ["null", "long"], "default": null, "logicalType": "timestamp-millis"}
+  ]
+}

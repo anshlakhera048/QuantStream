@@ -1,0 +1,49 @@
+server:
+  port: 8081
+
+spring:
+  application:
+    name: ingestion-service
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: io.confluent.kafka.serializers.KafkaAvroSerializer
+      acks: all
+      retries: 3
+      properties:
+        enable.idempotence: true
+        max.in.flight.requests.per.connection: 5
+        compression.type: lz4
+        batch.size: 32768
+        linger.ms: 20
+        retry.backoff.ms: 500
+        delivery.timeout.ms: 120000
+    properties:
+      schema.registry.url: ${SCHEMA_REGISTRY_URL:http://localhost:8081}
+
+ingestion:
+  binance:
+    ws-url: ${BINANCE_WS_URL:wss://stream.binance.com:9443/ws}
+    symbols: ${BINANCE_SYMBOLS:btcusdt,ethusdt,solusdt}
+    reconnect-delay-ms: 5000
+    max-reconnect-attempts: 10
+  kafka:
+    topic: ticks
+    dlq-topic: dlq
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus,info
+  metrics:
+    export:
+      prometheus:
+        enabled: true
+
+logging:
+  level:
+    com.quantstream: INFO
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"

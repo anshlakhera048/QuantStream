@@ -1,0 +1,32 @@
+server:
+  port: 8089
+
+spring:
+  application:
+    name: quality-service
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+
+quality:
+  symbols: ${QUALITY_SYMBOLS:BTCUSDT,ETHUSDT,SOLUSDT}
+  check:
+    interval: ${QUALITY_CHECK_INTERVAL:15000}
+  sma:
+    max: 200000
+    min: 0.001
+  drift:
+    window: 60
+    threshold: 0.05
+    interval: 5000
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus,info
+  metrics:
+    export:
+      prometheus:
+        enabled: true

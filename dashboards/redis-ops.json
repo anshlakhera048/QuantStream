@@ -1,0 +1,76 @@
+{
+  "annotations": { "list": [] },
+  "editable": true,
+  "title": "QuantStream - Redis Operations",
+  "uid": "qs-redis-ops",
+  "panels": [
+    {
+      "title": "Redis Writes Per Second (Flink Sink)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "targets": [
+        {
+          "expr": "rate(flink_taskmanager_job_task_operator_redis_writes_total[1m])",
+          "legendFormat": "writes/s"
+        }
+      ]
+    },
+    {
+      "title": "Redis Write Errors",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "targets": [
+        {
+          "expr": "rate(flink_taskmanager_job_task_operator_redis_write_errors_total[1m])",
+          "legendFormat": "errors/s"
+        }
+      ]
+    },
+    {
+      "title": "Redis Buffer Size",
+      "type": "gauge",
+      "gridPos": { "h": 6, "w": 6, "x": 0, "y": 8 },
+      "targets": [
+        {
+          "expr": "flink_taskmanager_job_task_operator_redis_buffer_size",
+          "legendFormat": "buffer"
+        }
+      ]
+    },
+    {
+      "title": "Feature API Redis Read Latency (p95)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 6, "y": 8 },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95, rate(feature_redis_read_latency_seconds_bucket[5m]))",
+          "legendFormat": "p95 read latency"
+        }
+      ]
+    },
+    {
+      "title": "Redis Fallback (Circuit Breaker Triggered)",
+      "type": "stat",
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 16 },
+      "targets": [
+        {
+          "expr": "feature_redis_fallback_total",
+          "legendFormat": "fallbacks"
+        }
+      ]
+    },
+    {
+      "title": "ClickHouse Writes/s",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 6, "y": 16 },
+      "targets": [
+        {
+          "expr": "rate(flink_taskmanager_job_task_operator_clickhouse_writes_total[1m])",
+          "legendFormat": "writes/s"
+        }
+      ]
+    }
+  ],
+  "time": { "from": "now-30m", "to": "now" },
+  "refresh": "5s"
+}

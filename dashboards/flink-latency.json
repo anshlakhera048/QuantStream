@@ -1,0 +1,76 @@
+{
+  "annotations": { "list": [] },
+  "editable": true,
+  "title": "QuantStream - Flink Latency & Processing",
+  "uid": "qs-flink-latency",
+  "panels": [
+    {
+      "title": "Event Processing Rate",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "targets": [
+        {
+          "expr": "flink_taskmanager_job_task_operator_events_per_second",
+          "legendFormat": "{{task_name}} events/s"
+        }
+      ]
+    },
+    {
+      "title": "Event Latency (event_time to now)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "targets": [
+        {
+          "expr": "flink_taskmanager_job_task_operator_last_event_latency_ms",
+          "legendFormat": "{{task_name}}"
+        }
+      ]
+    },
+    {
+      "title": "Ingestion-to-Processing Latency",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "targets": [
+        {
+          "expr": "flink_taskmanager_job_task_operator_ingestion_to_processing_latency_ms",
+          "legendFormat": "{{task_name}}"
+        }
+      ]
+    },
+    {
+      "title": "Watermark Lag",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "targets": [
+        {
+          "expr": "flink_taskmanager_job_task_operator_watermark_lag_ms",
+          "legendFormat": "{{task_name}}"
+        }
+      ]
+    },
+    {
+      "title": "Processing Delay (inter-event)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+      "targets": [
+        {
+          "expr": "flink_taskmanager_job_task_operator_processing_delay_ms",
+          "legendFormat": "{{task_name}}"
+        }
+      ]
+    },
+    {
+      "title": "Checkpoint Duration",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+      "targets": [
+        {
+          "expr": "flink_jobmanager_job_lastCheckpointDuration",
+          "legendFormat": "checkpoint duration ms"
+        }
+      ]
+    }
+  ],
+  "time": { "from": "now-30m", "to": "now" },
+  "refresh": "5s"
+}

@@ -1,0 +1,76 @@
+{
+  "annotations": { "list": [] },
+  "editable": true,
+  "title": "QuantStream - Kafka Throughput",
+  "uid": "qs-kafka-throughput",
+  "panels": [
+    {
+      "title": "Messages In Per Second (ticks topic)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "targets": [
+        {
+          "expr": "rate(kafka_server_brokertopicmetrics_messagesin_total{topic=\"ticks\"}[1m])",
+          "legendFormat": "{{topic}} messages/s"
+        }
+      ]
+    },
+    {
+      "title": "Bytes In Per Second",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "targets": [
+        {
+          "expr": "rate(kafka_server_brokertopicmetrics_bytesin_total{topic=\"ticks\"}[1m])",
+          "legendFormat": "{{topic}} bytes/s"
+        }
+      ]
+    },
+    {
+      "title": "Consumer Group Lag",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "targets": [
+        {
+          "expr": "kafka_consumergroup_lag{group=\"flink-feature-pipeline\",topic=\"ticks\"}",
+          "legendFormat": "partition-{{partition}}"
+        }
+      ]
+    },
+    {
+      "title": "Producer Send Rate (Load Generator)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "targets": [
+        {
+          "expr": "rate(loadgen_events_generated_total[1m])",
+          "legendFormat": "events/s"
+        }
+      ]
+    },
+    {
+      "title": "Producer Errors",
+      "type": "stat",
+      "gridPos": { "h": 4, "w": 6, "x": 0, "y": 16 },
+      "targets": [
+        {
+          "expr": "loadgen_events_errors_total",
+          "legendFormat": "errors"
+        }
+      ]
+    },
+    {
+      "title": "Replay Events Produced",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 6, "y": 16 },
+      "targets": [
+        {
+          "expr": "rate(backtest_replay_events_produced_total[1m])",
+          "legendFormat": "replay events/s"
+        }
+      ]
+    }
+  ],
+  "time": { "from": "now-30m", "to": "now" },
+  "refresh": "5s"
+}

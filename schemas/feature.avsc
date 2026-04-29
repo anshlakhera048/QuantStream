@@ -1,0 +1,13 @@
+{
+  "type": "record",
+  "name": "Feature",
+  "namespace": "com.quantstream.schema",
+  "fields": [
+    {"name": "schema_version", "type": "int", "default": 2},
+    {"name": "symbol", "type": "string"},
+    {"name": "timestamp", "type": "long", "logicalType": "timestamp-millis"},
+    {"name": "sma_1m", "type": "double"},
+    {"name": "vwap_1m", "type": "double"},
+    {"name": "volatility_1m", "type": "double"}
+  ]
+}

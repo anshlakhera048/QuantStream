@@ -1,0 +1,25 @@
+# Build outputs
+**/target/
+**/*.class
+**/*.jar
+
+# IDE
+.idea/
+*.iml
+.vscode/
+.project
+.classpath
+.settings/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Docker volumes
+docker/data/
+
+# Logs
+*.log
+
+# Generated sources
+**/generated-sources/

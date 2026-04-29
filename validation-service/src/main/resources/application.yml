@@ -1,0 +1,31 @@
+server:
+  port: 8085
+
+spring:
+  application:
+    name: validation-service
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 2000ms
+
+validation:
+  clickhouse:
+    jdbc-url: ${CLICKHOUSE_URL:jdbc:clickhouse://localhost:8123/quantstream}
+  symbols: ${VALIDATION_SYMBOLS:BTCUSDT,ETHUSDT,SOLUSDT}
+  schedule:
+    interval-seconds: ${VALIDATION_INTERVAL:30}
+  tolerance:
+    absolute: 0.001
+    relative: 0.01
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus,info
+  metrics:
+    export:
+      prometheus:
+        enabled: true

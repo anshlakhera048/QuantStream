@@ -1,0 +1,63 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: feature-service
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 2000ms
+
+feature:
+  signal:
+    k-factor: ${SIGNAL_K_FACTOR:2.0}
+    momentum-threshold: ${SIGNAL_MOMENTUM_THRESHOLD:0.002}
+    strategy: ${SIGNAL_STRATEGY:MEAN_REVERSION}
+
+backtest:
+  service:
+    url: ${BACKTEST_SERVICE_URL:http://localhost:8084}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus,info
+  metrics:
+    distribution:
+      percentiles-histogram:
+        feature.api.latency: true
+        signal.api.latency: true
+        feature.redis.read.latency: true
+        feature.e2e.latency.ms: true
+    export:
+      prometheus:
+        enabled: true
+
+logging:
+  level:
+    com.quantstream: INFO
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} [%thread] %-5level %logger{36} - %msg%n"
+
+resilience4j:
+  retry:
+    instances:
+      redisRetry:
+        max-attempts: 3
+        wait-duration: 200ms
+        exponential-backoff-multiplier: 2
+        retry-exceptions:
+          - org.springframework.data.redis.RedisConnectionFailureException
+  circuitbreaker:
+    instances:
+      redisCircuitBreaker:
+        sliding-window-size: 10
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+        record-exceptions:
+          - org.springframework.data.redis.RedisConnectionFailureException
+          - io.lettuce.core.RedisCommandTimeoutException
