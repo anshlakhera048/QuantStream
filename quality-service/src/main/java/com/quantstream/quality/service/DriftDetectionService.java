@@ -9,11 +9,14 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.Map;
 
 @Service
 public class DriftDetectionService {
@@ -21,6 +24,7 @@ public class DriftDetectionService {
     private static final Logger log = LoggerFactory.getLogger(DriftDetectionService.class);
 
     private final StringRedisTemplate redisTemplate;
+    private final ObjectMapper objectMapper;
     private final Counter driftCounter;
 
     @Value("${quality.symbols:BTCUSDT,ETHUSDT,SOLUSDT}")
@@ -38,6 +42,7 @@ public class DriftDetectionService {
 
     public DriftDetectionService(StringRedisTemplate redisTemplate, MeterRegistry registry) {
         this.redisTemplate = redisTemplate;
+        this.objectMapper = new ObjectMapper();
         this.driftCounter = Counter.builder("quality.drift.detected")
                 .description("Number of drift events detected")
                 .register(registry);
@@ -53,10 +58,11 @@ public class DriftDetectionService {
 
     private void checkSymbolDrift(String symbol) {
         try {
-            Map<Object, Object> features = redisTemplate.opsForHash().entries("feature:" + symbol);
-            if (features.isEmpty()) return;
+            String json = redisTemplate.opsForValue().get("feature:" + symbol);
+            if (json == null || json.isBlank()) return;
 
-            double sma = Double.parseDouble(features.getOrDefault("sma", "0").toString());
+            JsonNode node = objectMapper.readTree(json);
+            double sma = node.has("sma") ? node.get("sma").asDouble() : 0.0;
             if (sma <= 0) return;
 
             List<Double> history = smaHistory.computeIfAbsent(symbol, k -> new ArrayList<>());
@@ -84,7 +90,7 @@ public class DriftDetectionService {
                         symbol, sma, baseline, deviation, System.currentTimeMillis());
                 driftEvents.add(event);
                 driftCounter.increment();
-                log.warn("DRIFT DETECTED [{}]: current={:.4f} baseline={:.4f} deviation={:.2f}%",
+                log.warn("DRIFT DETECTED [{}]: current={} baseline={} deviation={}%",
                         symbol, sma, baseline, deviation * 100);
 
                 // Keep only last 200 drift events

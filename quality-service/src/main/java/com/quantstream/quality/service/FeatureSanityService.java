@@ -9,9 +9,11 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 @Service
@@ -20,6 +22,7 @@ public class FeatureSanityService {
     private static final Logger log = LoggerFactory.getLogger(FeatureSanityService.class);
 
     private final StringRedisTemplate redisTemplate;
+    private final ObjectMapper objectMapper;
     private final Counter anomalyCounter;
 
     @Value("${quality.symbols:BTCUSDT,ETHUSDT,SOLUSDT}")
@@ -35,6 +38,7 @@ public class FeatureSanityService {
 
     public FeatureSanityService(StringRedisTemplate redisTemplate, MeterRegistry registry) {
         this.redisTemplate = redisTemplate;
+        this.objectMapper = new ObjectMapper();
         this.anomalyCounter = Counter.builder("quality.anomalies.detected")
                 .description("Number of feature quality anomalies detected")
                 .register(registry);
@@ -50,14 +54,15 @@ public class FeatureSanityService {
 
     private void checkSymbolFeatures(String symbol) {
         try {
-            Map<Object, Object> features = redisTemplate.opsForHash().entries("feature:" + symbol);
-            if (features.isEmpty()) {
+            String json = redisTemplate.opsForValue().get("feature:" + symbol);
+            if (json == null || json.isBlank()) {
                 return;
             }
 
-            double sma = parseDouble(features.get("sma"));
-            double vwap = parseDouble(features.get("vwap"));
-            double volatility = parseDouble(features.get("volatility"));
+            JsonNode node = objectMapper.readTree(json);
+            double sma = node.has("sma") ? node.get("sma").asDouble() : 0.0;
+            double vwap = node.has("vwap") ? node.get("vwap").asDouble() : 0.0;
+            double volatility = node.has("volatility") ? node.get("volatility").asDouble() : 0.0;
 
             // Check: volatility must be >= 0
             if (volatility < 0) {
@@ -112,10 +117,7 @@ public class FeatureSanityService {
         }
     }
 
-    private double parseDouble(Object value) {
-        if (value == null) return 0.0;
-        return Double.parseDouble(value.toString());
-    }
+
 
     public List<Anomaly> getRecentAnomalies() {
         return new ArrayList<>(recentAnomalies);

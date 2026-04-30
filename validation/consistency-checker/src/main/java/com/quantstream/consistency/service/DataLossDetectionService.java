@@ -72,7 +72,7 @@ public class DataLossDetectionService {
                     System.currentTimeMillis()
             );
 
-            log.info("Loss check: kafka={}, clickhouse={}, diff={}, ratio={:.4f}",
+            log.info("Loss check: kafka={}, clickhouse={}, diff={}, ratio={}",
                     kafkaTotal, chTotal, diff, latestReport.ratio());
 
         } catch (Exception e) {

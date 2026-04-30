@@ -1,5 +1,6 @@
 package com.quantstream.feature.strategy;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.util.List;
@@ -18,7 +19,7 @@ public class StrategyRegistry {
     private final String defaultStrategyName;
 
     public StrategyRegistry(List<Strategy> strategyList,
-                            org.springframework.beans.factory.annotation.Value("${feature.signal.strategy:MEAN_REVERSION}") String defaultStrategyName) {
+                            @Value("${feature.signal.strategy:MEAN_REVERSION}") String defaultStrategyName) {
         this.strategies = strategyList.stream()
                 .collect(Collectors.toMap(Strategy::getName, Function.identity()));
         this.defaultStrategyName = defaultStrategyName;
